@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小数的再认识——分一分，认一认</title>
+<style>
+  :root { --hl-top:#FFB74D; --hl-mid:#FB8C00; --hl-left:#E65100; --hl-stroke:#B34700; --badge:#FB8C00; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+    background: linear-gradient(180deg, #E3F2FD, #FFF8E7);
+    background-attachment: fixed;
+    color: #2B3A4A;
+    min-height: 100vh;
+    padding-bottom: 40px;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 16px 0; }
+  header { text-align: center; margin-bottom: 22px; }
+  h1 { font-size: clamp(24px, 4vw, 38px); color: #1A3B5D; margin-bottom: 14px; }
+  .lead {
+    display: inline-block; background: rgba(255,255,255,.8); border-radius: 999px;
+    padding: 10px 24px; font-size: clamp(15px, 2.2vw, 19px); color: #4A6076;
+    box-shadow: 0 2px 8px rgba(31,45,61,.06);
+  }
+  .tips { margin-top: 14px; font-size: 15px; color: #64748B; }
+
+  .cards {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 22px; margin-top: 24px; align-items: stretch;
+  }
+  .card {
+    background: #fff; border-radius: 20px; box-shadow: 0 4px 16px rgba(31,45,61,.08);
+    padding: 20px 18px 22px; display: flex; flex-direction: column;
+  }
+  .card h2 { text-align: center; font-size: 24px; color: #1A3B5D; margin-bottom: 6px; }
+  .badge {
+    display: inline-block; background: var(--badge); color: #fff; border-radius: 12px;
+    padding: 2px 12px; font-size: .85em; margin-right: 4px;
+  }
+  .card .sub { text-align: center; color: #64748B; font-size: 13px; margin-bottom: 10px; }
+
+  /* ---------- 正方体舞台 ---------- */
+  .stage {
+    position: relative; max-width: 340px; margin: 0 auto; width: 100%;
+    --f: 0; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+  }
+  .stage svg { display: block; width: 100%; height: auto; }
+  .piece {
+    transform: translate(calc(var(--dx) * var(--f) * 1px), calc(var(--dy) * var(--f) * 1px));
+    transition: transform .6s cubic-bezier(.22,.61,.36,1);
+  }
+  .stage.no-anim .piece, .stage.no-anim .hand { transition: none; }
+  .piece polygon { pointer-events: fill; cursor: pointer; }
+  .piece polygon:hover { filter: brightness(1.12); }
+  .piece .pop { transform-box: fill-box; transform-origin: 50% 50%; transition: transform .3s ease; }
+  .piece.hl .pop { transform: scale(1.14); }
+  .piece.just .pop { animation: popIn .45s cubic-bezier(.34,1.56,.64,1); }
+  @keyframes popIn { 0% { transform: scale(1); } 55% { transform: scale(1.25); } 100% { transform: scale(1.14); } }
+  .piece .f-top   { fill: #E9EDF2; stroke: #9AA6B4; stroke-width: 1; }
+  .piece .f-right { fill: #D3DAE3; stroke: #9AA6B4; stroke-width: 1; }
+  .piece .f-left  { fill: #B8C2CE; stroke: #9AA6B4; stroke-width: 1; }
+  .piece.hl .f-top   { fill: var(--hl-top);   stroke: var(--hl-stroke); stroke-width: 2.5; fill-opacity: .55; }
+  .piece.hl .f-right { fill: var(--hl-mid);   stroke: var(--hl-stroke); stroke-width: 2.5; fill-opacity: .55; }
+  .piece.hl .f-left  { fill: var(--hl-left);  stroke: var(--hl-stroke); stroke-width: 2.5; fill-opacity: .55; }
+
+  .hand {
+    position: absolute; top: 50%; font-size: 38px; cursor: grab; z-index: 2;
+    transform: translate(calc(var(--f) * -36px), -50%);
+    transition: transform .6s cubic-bezier(.22,.61,.36,1);
+    touch-action: none;
+  }
+  .hand-l { left: 2px; }
+  .hand-r { right: 2px; transform: translate(calc(var(--f) * 36px), -50%); }
+  .hand:active { cursor: grabbing; }
+
+  /* ---------- 控件与标注 ---------- */
+  .explode-bar { display: flex; align-items: center; gap: 10px; margin: 8px 0 4px; }
+  .explode-bar input[type=range] { flex: 1; accent-color: #1E88E5; cursor: pointer; }
+  .f-val { min-width: 40px; text-align: right; color: #64748B; font-size: 14px; }
+
+  .fraction {
+    text-align: center; background: #F1F6FB; border-radius: 14px; padding: 12px 8px;
+    margin: 8px 0 6px; font-size: 22px; line-height: 1.5;
+  }
+  .fraction .k-num { color: var(--badge); }
+  .fraction .dec { display: inline-block; color: var(--badge); font-size: 27px; }
+  .fraction .dec.pulse { animation: decPulse .5s ease; }
+  @keyframes decPulse { 0% { transform: scale(1); } 50% { transform: scale(1.28); } 100% { transform: scale(1); } }
+  .read-line { display: block; font-size: 17px; color: #64748B; }
+  .read-line i { font-style: normal; color: var(--badge); font-weight: 700; }
+  .all-hint { display: block; font-size: 16px; color: var(--badge); margin-top: 2px; }
+  .caption { text-align: center; color: #64748B; font-size: 14px; margin: 0 0 14px; }
+
+  .stepper { display: flex; justify-content: center; gap: 10px; margin-top: auto; padding-top: 6px; }
+  .btn {
+    font-family: inherit; border: none; border-radius: 12px; padding: 9px 16px; font-size: 16px;
+    cursor: pointer; background: #1E88E5; color: #fff;
+    transition: background .2s, transform .1s, opacity .2s;
+  }
+  .btn:hover { background: #1565C0; }
+  .btn:active { transform: scale(.96); }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .btn:disabled:hover { background: #1E88E5; }
+  .btn-reset { background: #ECEFF4; color: #2B3A4A; }
+  .btn-reset:hover { background: #DDE4EC; }
+  .btn-minus, .btn-plus { min-width: 52px; font-weight: 700; }
+  .btn-magnifier { margin-top: auto; width: 100%; background: linear-gradient(135deg, #8E24AA, #BA68C8); font-size: 17px; }
+  .btn-magnifier:hover { background: linear-gradient(135deg, #6A1B9A, #9C4DCC); }
+
+  /* ---------- 底部总结区 ---------- */
+  .summary { background: #fff; border-radius: 20px; box-shadow: 0 4px 16px rgba(31,45,61,.08); padding: 24px 22px; margin-top: 28px; }
+  .summary h2 { text-align: center; font-size: 26px; color: #1A3B5D; margin-bottom: 14px; }
+  .compare { display: grid; gap: 10px; font-size: 19px; }
+  .compare div { background: #F1F6FB; border-radius: 14px; padding: 12px 18px; }
+  .compare .c10   { color: #E65100; font-weight: 700; }
+  .compare .c100  { color: #2E7D32; font-weight: 700; }
+  .compare .c1000 { color: #6A1B9A; font-weight: 700; }
+  .question { text-align: center; font-size: 21px; font-weight: 700; margin: 18px 0 12px; }
+  .reveal-wrap { text-align: center; }
+  .reveal-btn { font-size: 18px; padding: 12px 26px; background: linear-gradient(135deg, #1E88E5, #42A5F5); }
+  .reveal-btn:hover { background: linear-gradient(135deg, #1565C0, #1E88E5); }
+  .reveal-body { max-height: 0; overflow: hidden; transition: max-height .45s ease; }
+  .reveal-inner {
+    margin-top: 14px; text-align: left; background: #FFF8E7; border: 2px dashed #F5C36B;
+    border-radius: 14px; padding: 14px 18px; font-size: 18px; line-height: 1.9; color: #5B4A1F;
+  }
+  footer { text-align: center; color: #8A97A5; font-size: 13px; margin-top: 26px; }
+
+  /* ---------- 放大镜模态框 ---------- */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(20,30,45,.55);
+    display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px;
+  }
+  .modal-overlay[hidden] { display: none; }
+  .modal {
+    position: relative; background: #fff; border-radius: 20px; padding: 22px 20px 20px;
+    max-width: 430px; width: 100%; text-align: center;
+    box-shadow: 0 10px 40px rgba(0,0,0,.3); animation: modalIn .3s ease;
+  }
+  @keyframes modalIn { from { transform: scale(.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .modal-close {
+    position: absolute; top: 10px; right: 12px; width: 36px; height: 36px; border: none;
+    border-radius: 50%; background: #ECEFF4; color: #2B3A4A; font-size: 20px; cursor: pointer; line-height: 1;
+  }
+  .modal-close:hover { background: #DDE4EC; }
+  .modal h3 { font-size: 20px; color: #1A3B5D; margin: 4px 0 8px; }
+  .modal svg { width: 100%; max-width: 330px; height: auto; display: block; margin: 0 auto; }
+  .modal-caption { margin-top: 10px; font-size: 18px; color: #2B3A4A; }
+  .modal-caption b { color: #6A1B9A; }
+  .modal-sub { display: block; margin-top: 6px; font-size: 15px; color: #64748B; }
+  .modal-sub b { color: #6A1B9A; }
+  .big-f-top   { fill: #BA68C8; stroke: #4A148C; stroke-width: 3; }
+  .big-f-right { fill: #8E24AA; stroke: #4A148C; stroke-width: 3; }
+  .big-f-left  { fill: #6A1B9A; stroke: #4A148C; stroke-width: 3; }
+
+  .err-box {
+    position: fixed; left: 10px; bottom: 10px; background: #C62828; color: #fff;
+    padding: 10px 16px; border-radius: 10px; z-index: 99; font-size: 14px; max-width: 90vw;
+  }
+
+  @media (max-width: 640px) {
+    h1 { font-size: 24px; }
+    .fraction { font-size: 19px; }
+    .fraction .dec { font-size: 23px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>小数的再认识——分一分，认一认</h1>
+    <p class="lead">把一个整体平均分得越多，每一份就越小，表示它的小数位数就越多。</p>
+    <p class="tips">👆 点一点方块，点几下就选几份（再点一下可以取消）　·　🤚 拖一拖两边的小手，把正方体拆开看看　·　🔢 也可以用下面的按钮加一加、减一减</p>
+  </header>
+
+  <main class="cards">
+
+    <!-- 卡片1：分成10份 -->
+    <section class="card" data-n="10"
+             style="--hl-top:#FFB74D;--hl-mid:#FB8C00;--hl-left:#E65100;--hl-stroke:#B34700;--badge:#FB8C00">
+      <h2><span class="badge">0.1</span>分成10份</h2>
+      <p class="sub">横着切9刀，切成 10 片</p>
+      <div class="stage">
+        <span class="hand hand-l" title="往左拉，拆开看看" aria-hidden="true">🤚</span>
+        <span class="hand hand-r" title="往右拉，拆开看看" aria-hidden="true">🤚</span>
+      </div>
+      <div class="explode-bar">
+        <button class="btn btn-explode" type="button">💥 拆开</button>
+        <input type="range" min="0" max="100" value="0" aria-label="拉开程度">
+        <span class="f-val">0%</span>
+      </div>
+      <p class="fraction" aria-live="polite">
+        <b class="k-num">1份</b> = <b class="frac">1/10</b> = <b class="dec">0.1</b>
+        <span class="read-line">读作：<i class="reading">零点一</i></span>
+        <span class="all-hint" hidden>🎉 全部选上啦！这就是整个 1</span>
+      </p>
+      <p class="caption">把1平均分成10份，其中的1份是0.1，读作：零点一</p>
+      <div class="stepper">
+        <button class="btn btn-minus" type="button" aria-label="少选1份">−1</button>
+        <button class="btn btn-reset" type="button">重置</button>
+        <button class="btn btn-plus" type="button" aria-label="多选1份">+1</button>
+      </div>
+    </section>
+
+    <!-- 卡片2：分成100份 -->
+    <section class="card" data-n="100"
+             style="--hl-top:#81C784;--hl-mid:#4CAF50;--hl-left:#2E7D32;--hl-stroke:#1B5E20;--badge:#4CAF50">
+      <h2><span class="badge">0.01</span>分成100份</h2>
+      <p class="sub">再竖着切9刀，切成 100 条</p>
+      <div class="stage">
+        <span class="hand hand-l" title="往左拉，拆开看看" aria-hidden="true">🤚</span>
+        <span class="hand hand-r" title="往右拉，拆开看看" aria-hidden="true">🤚</span>
+      </div>
+      <div class="explode-bar">
+        <button class="btn btn-explode" type="button">💥 拆开</button>
+        <input type="range" min="0" max="100" value="0" aria-label="拉开程度">
+        <span class="f-val">0%</span>
+      </div>
+      <p class="fraction" aria-live="polite">
+        <b class="k-num">1份</b> = <b class="frac">1/100</b> = <b class="dec">0.01</b>
+        <span class="read-line">读作：<i class="reading">零点零一</i></span>
+        <span class="all-hint" hidden>🎉 全部选上啦！这就是整个 1</span>
+      </p>
+      <p class="caption">把1平均分成100份，其中的1份是0.01，读作：零点零一</p>
+      <div class="stepper">
+        <button class="btn btn-minus" type="button" aria-label="少选1份">−1</button>
+        <button class="btn btn-reset" type="button">重置</button>
+        <button class="btn btn-plus" type="button" aria-label="多选1份">+1</button>
+      </div>
+    </section>
+
+    <!-- 卡片3：分成1000份 -->
+    <section class="card" data-n="1000"
+             style="--hl-top:#BA68C8;--hl-mid:#8E24AA;--hl-left:#6A1B9A;--hl-stroke:#4A148C;--badge:#8E24AA">
+      <h2><span class="badge">0.001</span>分成1000份</h2>
+      <p class="sub">每条再切9刀，切成 1000 块</p>
+      <div class="stage">
+        <span class="hand hand-l" title="往左拉，拆开看看" aria-hidden="true">🤚</span>
+        <span class="hand hand-r" title="往右拉，拆开看看" aria-hidden="true">🤚</span>
+      </div>
+      <div class="explode-bar">
+        <button class="btn btn-explode" type="button">💥 拆开</button>
+        <input type="range" min="0" max="100" value="0" aria-label="拉开程度">
+        <span class="f-val">0%</span>
+      </div>
+      <p class="fraction" aria-live="polite">
+        <b class="k-num">1份</b> = <b class="frac">1/1000</b> = <b class="dec">0.001</b>
+        <span class="read-line">读作：<i class="reading">零点零零一</i></span>
+        <span class="all-hint" hidden>🎉 全部选上啦！这就是整个 1</span>
+      </p>
+      <p class="caption">把1平均分成1000份，其中的1份是0.001，读作：零点零零一</p>
+      <div class="stepper">
+        <button class="btn btn-minus" type="button" aria-label="少选1份">−1</button>
+        <button class="btn btn-reset" type="button">重置</button>
+        <button class="btn btn-plus" type="button" aria-label="多选1份">+1</button>
+      </div>
+      <button class="btn btn-magnifier" type="button">🔍 放大看看这一小块</button>
+    </section>
+
+  </main>
+
+  <section class="summary">
+    <h2>比一比，想一想</h2>
+    <div class="compare">
+      <div><span class="c10">10份中的1份 → 0.1</span>（一位小数）</div>
+      <div><span class="c100">100份中的1份 → 0.01</span>（两位小数）</div>
+      <div><span class="c1000">1000份中的1份 → 0.001</span>（三位小数）</div>
+    </div>
+    <p class="question">🤔 你发现了什么规律？</p>
+    <div class="reveal-wrap">
+      <button class="btn reveal-btn" type="button" aria-expanded="false">✨ 揭示规律 ▾</button>
+      <div class="reveal-body">
+        <div class="reveal-inner">分母是10、100、1000……的分数，可以分别用一位小数、两位小数、三位小数……来表示。平均分的份数越多，每一份就越小，小数部分的位数就越多。</div>
+      </div>
+    </div>
+  </section>
+
+  <footer>北师大版小学数学 · 五年级上册 · 第1课「小数的再认识」配套互动演示</footer>
+
+</div>
+
+<!-- 放大镜模态框 -->
+<div class="modal-overlay" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-label="放大显示这一小块">
+    <button class="modal-close" type="button" aria-label="关闭">×</button>
+    <h3>🔍 放大看看这一小块</h3>
+    <svg viewBox="0 0 324 374" aria-hidden="true"></svg>
+    <p class="modal-caption"></p>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var COS30 = 0.8660254, S = 11, OX = 162, OY = 189, K_EX = 0.7;
+  var DIGITS = '零一二三四五六七八九';
+
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+  /* 等角投影：3D 坐标 (x,y,z) → 屏幕坐标 */
+  function proj(x, y, z) {
+    return [OX + (x - y) * COS30 * S, OY + (x + y) * 0.5 * S - z * S];
+  }
+  function faceStr(corners) {
+    return corners.map(function (c) {
+      var p = proj(c[0], c[1], c[2]);
+      return p[0].toFixed(1) + ',' + p[1].toFixed(1);
+    }).join(' ');
+  }
+
+  /* 生成所有小块：nx×ny×nz 网格
+     编号（rank）：k=1 是视线中最显眼的那一块（10卡=最前一片、100卡=最前角一条、1000卡=最底最前角一块），
+     1000 卡自底向上逐层编号，如"倒水"一样从下往上填。 */
+  function buildPieces(nx, ny, nz) {
+    var descs = [];
+    /* 小块大小：整个正方体 10 个单位，每块跨度 = 10/份数
+       （10卡：片 = 1×10×10；100卡：条 = 1×1×10；1000卡：块 = 1×1×1） */
+    var wX = 10 / nx, wY = 10 / ny, wZ = 10 / nz;
+    for (var l = 0; l < nz; l++) {
+      for (var j = 0; j < ny; j++) {
+        for (var i = 0; i < nx; i++) {
+          var x0 = i * wX, x1 = x0 + wX;
+          var y0 = j * wY, y1 = y0 + wY;
+          var z0 = l * wZ, z1 = z0 + wZ;
+          var cx = x0 + wX / 2, cy = y0 + wY / 2, cz = z0 + wZ / 2;
+          var rank = l * nx * ny + (ny - 1 - j) * nx + (nx - 1 - i);
+          var dx = ((cx - 5) - (cy - 5)) * COS30 * S * K_EX;
+          var dy = (((cx - 5) + (cy - 5)) * 0.5 - (cz - 5)) * S * K_EX;
+          descs.push({
+            rank: rank,
+            sum: x0 + y0 + z0,
+            top: faceStr([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]]),
+            right: faceStr([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]]),
+            left: faceStr([[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]]),
+            dx: dx.toFixed(2),
+            dy: dy.toFixed(2)
+          });
+        }
+      }
+    }
+    /* painter's algorithm：按深度 (x+y+z) 从小到大（远→近）绘制；
+       爆炸位移是深度的正系数缩放+平移，不改变顺序，排序只需一次。 */
+    descs.sort(function (a, b) { return a.sum - b.sum || a.rank - b.rank; });
+    return descs;
+  }
+
+  function ns(tag) { return document.createElementNS(SVG_NS, tag); }
+
+  /* 把小块元素插入图层中保持深度排序的位置（二分查找） */
+  function insertSorted(el, layer) {
+    var kids = layer.children;
+    var s = +el.dataset.sum;
+    var lo = 0, hi = kids.length;
+    while (lo < hi) {
+      var m = (lo + hi) >> 1;
+      if (+kids[m].dataset.sum <= s) lo = m + 1; else hi = m;
+    }
+    layer.insertBefore(el, kids[lo] || null);
+  }
+
+  function setPieceHl(card, el, on) {
+    el.classList.toggle('hl', on);
+    insertSorted(el, on ? card.layerHl : card.layerBase);
+  }
+
+  function decStr(k, n) {
+    if (k === 0) return '0';
+    if (k === n) return '1';
+    return (k / n).toFixed(String(n).length - 1);
+  }
+  function readAloud(k, n) {
+    if (k === 0) return '零';
+    if (k === n) return '一';
+    var frac = (k / n).toFixed(String(n).length - 1).slice(2);
+    return '零点' + Array.prototype.map.call(frac, function (ch) { return DIGITS[+ch]; }).join('');
+  }
+
+  function updateLabel(card) {
+    var k = card.k, n = card.cfg.n;
+    card.el.querySelector('.k-num').textContent = k + '份';
+    card.el.querySelector('.frac').textContent = k + '/' + n;
+    card.el.querySelector('.dec').textContent = decStr(k, n);
+    card.el.querySelector('.reading').textContent = readAloud(k, n);
+    card.el.querySelector('.all-hint').hidden = (k !== n);
+    card.el.querySelector('.btn-minus').disabled = (k === 0);
+    card.el.querySelector('.btn-plus').disabled = (k === n);
+    var dec = card.el.querySelector('.dec');
+    dec.classList.remove('pulse');
+    void dec.offsetWidth;
+    dec.classList.add('pulse');
+    if (card.cfg.magnifier) updateModalCaption(card);
+  }
+
+  /* 点击切换：点一下选中，再点一下取消；点几块就是几份 */
+  function togglePiece(card, rank) {
+    var el = card.byRank[rank];
+    var on = !el.classList.contains('hl');
+    setPieceHl(card, el, on);
+    if (on) {
+      card.k++;
+      card.lastToggled = rank;
+      for (var a = 0; a < card.byRank.length; a++) card.byRank[a].classList.remove('just');
+      void el.getBBox();
+      el.classList.add('just');
+      el.addEventListener('animationend', function () { el.classList.remove('just'); }, { once: true });
+    } else {
+      card.k--;
+    }
+    updateLabel(card);
+  }
+
+  /* 步进：+1 选中排在最前面还没选的；−1 取消排在最后面已选的 */
+  function stepSelect(card, dir) {
+    if (dir > 0) {
+      for (var r = 0; r < card.byRank.length; r++) {
+        if (!card.byRank[r].classList.contains('hl')) { togglePiece(card, r); return; }
+      }
+    } else {
+      for (var r2 = card.byRank.length - 1; r2 >= 0; r2--) {
+        if (card.byRank[r2].classList.contains('hl')) { togglePiece(card, r2); return; }
+      }
+    }
+  }
+
+  /* 重置：清空后只保留第 1 份（最显眼的那一块） */
+  function resetSelection(card) {
+    for (var r = 0; r < card.byRank.length; r++) {
+      var el = card.byRank[r];
+      var on = el.classList.contains('hl');
+      if (r === 0 && !on) setPieceHl(card, el, true);
+      else if (r !== 0 && on) setPieceHl(card, el, false);
+    }
+    card.k = 1;
+    card.lastToggled = 0;
+    updateLabel(card);
+  }
+
+  /* 拉开程度 f ∈ [0,1]：动画期间每帧只写一个 CSS 变量 --f，全部小块由浏览器一次重算 */
+  function setExplode(card, f, animate) {
+    f = clamp(f, 0, 1);
+    card.f = f;
+    card.stage.classList.toggle('no-anim', !animate);
+    if (card.raf) return;
+    card.raf = requestAnimationFrame(function () {
+      card.raf = null;
+      card.stage.style.setProperty('--f', card.f);
+      syncExplodeUI(card);
+    });
+  }
+
+  function syncExplodeUI(card) {
+    var v = Math.round(card.f * 100);
+    card.slider.value = v;
+    card.pct.textContent = v + '%';
+    card.explodeBtn.textContent = card.f >= 0.5 ? '🫂 合拢' : '💥 拆开';
+  }
+
+  function wireCard(card) {
+    /* 点击任意一块 → 选中第 (rank+1) 份 */
+    card.svg.addEventListener('click', function (e) {
+      var g = e.target.closest ? e.target.closest('.piece') : null;
+      if (!g || !card.svg.contains(g)) return;
+      togglePiece(card, +g.dataset.idx);
+    });
+
+    card.slider.addEventListener('input', function () {
+      setExplode(card, card.slider.value / 100, false);
+    });
+
+    card.explodeBtn.addEventListener('click', function () {
+      setExplode(card, card.f >= 0.5 ? 0 : 1, true);
+    });
+
+    /* 双手拖拽：往两边拉 → 散开 */
+    [card.handL, card.handR].forEach(function (hand) {
+      hand.addEventListener('pointerdown', function (e) {
+        e.preventDefault();
+        hand.setPointerCapture(e.pointerId);
+        var f0 = card.f;
+        var x0 = e.clientX;
+        var w = Math.max(card.stage.clientWidth * 0.5, 120);
+        var moved = false;
+        var isLeft = (hand === card.handL);
+        function move(ev) {
+          var dx = ev.clientX - x0;
+          if (Math.abs(dx) > 4) moved = true;
+          setExplode(card, isLeft ? f0 - dx / w : f0 + dx / w, false);
+        }
+        function up() {
+          hand.removeEventListener('pointermove', move);
+          hand.removeEventListener('pointerup', up);
+          hand.removeEventListener('pointercancel', up);
+          if (moved) {
+            document.addEventListener('click', function (e2) {
+              e2.stopPropagation(); e2.preventDefault();
+            }, { capture: true, once: true });
+          }
+        }
+        hand.addEventListener('pointermove', move);
+        hand.addEventListener('pointerup', up);
+        hand.addEventListener('pointercancel', up);
+      });
+    });
+
+    card.el.querySelector('.btn-minus').addEventListener('click', function () { stepSelect(card, -1); });
+    card.el.querySelector('.btn-plus').addEventListener('click', function () { stepSelect(card, 1); });
+    card.el.querySelector('.btn-reset').addEventListener('click', function () { resetSelection(card); });
+
+    if (card.cfg.magnifier) {
+      card.el.querySelector('.btn-magnifier').addEventListener('click', function () { openModal(card); });
+    }
+  }
+
+  function createCard(cardEl, cfg) {
+    var stage = cardEl.querySelector('.stage');
+    var svg = ns('svg');
+    svg.setAttribute('viewBox', '0 0 324 374');
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', cfg.label);
+    var layerBase = ns('g');
+    var layerHl = ns('g');
+    layerBase.setAttribute('class', 'layer-base');
+    layerHl.setAttribute('class', 'layer-hl');
+    svg.appendChild(layerBase);
+    svg.appendChild(layerHl);
+
+    var descs = buildPieces(cfg.nx, cfg.ny, cfg.nz);
+    var byRank = new Array(cfg.n).fill(null);
+    var frag = document.createDocumentFragment();
+    descs.forEach(function (d) {
+      var g = ns('g');
+      g.setAttribute('class', 'piece');
+      g.dataset.idx = d.rank;
+      g.dataset.sum = d.sum;
+      g.style.setProperty('--dx', d.dx);
+      g.style.setProperty('--dy', d.dy);
+      var pop = ns('g');
+      pop.setAttribute('class', 'pop');
+      [['f-top', d.top], ['f-right', d.right], ['f-left', d.left]].forEach(function (face) {
+        var p = ns('polygon');
+        p.setAttribute('class', face[0]);
+        p.setAttribute('points', face[1]);
+        p.setAttribute('vector-effect', 'non-scaling-stroke');
+        pop.appendChild(p);
+      });
+      g.appendChild(pop);
+      frag.appendChild(g);
+      byRank[d.rank] = g;
+    });
+    layerBase.appendChild(frag);
+    stage.appendChild(svg);
+
+    var card = {
+      el: cardEl, cfg: cfg, stage: stage, svg: svg,
+      layerBase: layerBase, layerHl: layerHl, byRank: byRank,
+      k: 0, f: 0, raf: null, lastToggled: 0,
+      slider: cardEl.querySelector('input[type=range]'),
+      pct: cardEl.querySelector('.f-val'),
+      explodeBtn: cardEl.querySelector('.btn-explode'),
+      handL: cardEl.querySelector('.hand-l'),
+      handR: cardEl.querySelector('.hand-r')
+    };
+    wireCard(card);
+    resetSelection(card); /* 初始状态：1份高亮 */
+    return card;
+  }
+
+  /* ---------- 放大镜模态框 ---------- */
+  var overlay = document.querySelector('.modal-overlay');
+  var modalCaption = overlay.querySelector('.modal-caption');
+
+  function buildModalCube() {
+    var S2 = 18, OX2 = 162, OY2 = 187;
+    var svg = overlay.querySelector('svg');
+    var faces = {
+      'big-f-top':   [[0, 0, 10], [10, 0, 10], [10, 10, 10], [0, 10, 10]],
+      'big-f-right': [[0, 10, 0], [10, 10, 0], [10, 10, 10], [0, 10, 10]],
+      'big-f-left':  [[10, 0, 0], [10, 10, 0], [10, 10, 10], [10, 0, 10]]
+    };
+    Object.keys(faces).forEach(function (cls) {
+      var p = ns('polygon');
+      p.setAttribute('class', cls);
+      p.setAttribute('points', faces[cls].map(function (c) {
+        var sx = OX2 + (c[0] - c[1]) * COS30 * S2;
+        var sy = OY2 + (c[0] + c[1]) * 0.5 * S2 - c[2] * S2;
+        return sx.toFixed(1) + ',' + sy.toFixed(1);
+      }).join(' '));
+      p.setAttribute('vector-effect', 'non-scaling-stroke');
+      svg.appendChild(p);
+    });
+  }
+
+  function updateModalCaption(card) {
+    if (overlay.hidden) return;
+    var k = card.k, n = card.cfg.n;
+    var piece = '这就是 <b>1/' + n + '</b> = <b>' + decStr(1, n) + '</b>　读作：' + readAloud(1, n);
+    var count = (k > 0)
+      ? '你现在一共选了 <b>' + k + '份</b> = ' + k + '/' + n + ' = <b>' + decStr(k, n) + '</b>'
+      : '你还没有选，去点一点方块吧！';
+    modalCaption.innerHTML = piece + '<span class="modal-sub">' + count + '</span>';
+  }
+
+  function openModal(card) {
+    overlay.hidden = false;
+    updateModalCaption(card);
+    document.body.style.overflow = 'hidden';
+    overlay.querySelector('.modal-close').focus();
+  }
+  function closeModal() {
+    overlay.hidden = true;
+    document.body.style.overflow = '';
+  }
+  overlay.querySelector('.modal-close').addEventListener('click', closeModal);
+  overlay.addEventListener('click', function (e) { if (e.target === overlay) closeModal(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !overlay.hidden) closeModal();
+  });
+
+  /* ---------- 揭示规律折叠 ---------- */
+  var revealBtn = document.querySelector('.reveal-btn');
+  var revealBody = document.querySelector('.reveal-body');
+  revealBtn.addEventListener('click', function () {
+    var open = revealBtn.getAttribute('aria-expanded') === 'true';
+    revealBtn.setAttribute('aria-expanded', String(!open));
+    revealBody.style.maxHeight = open ? '0px' : revealBody.scrollHeight + 'px';
+    revealBtn.textContent = open ? '✨ 揭示规律 ▾' : '收起规律 ▴';
+  });
+
+  /* ---------- 初始化 ---------- */
+  var CARDS = [
+    { n: 10,   nx: 10, ny: 1,  nz: 1,  label: '分成10份' },
+    { n: 100,  nx: 10, ny: 10, nz: 1,  label: '分成100份' },
+    { n: 1000, nx: 10, ny: 10, nz: 10, label: '分成1000份', magnifier: true }
+  ];
+  var cardEls = document.querySelectorAll('.card');
+  var piecesInfo = [];
+  Array.prototype.forEach.call(cardEls, function (el) {
+    var cfg = CARDS.filter(function (c) { return c.n === +el.dataset.n; })[0];
+    createCard(el, cfg);
+    piecesInfo.push(cfg.n);
+  });
+  buildModalCube();
+  document.documentElement.setAttribute('data-ready', '1');
+  document.documentElement.setAttribute('data-pieces', piecesInfo.join('/'));
+
+  window.addEventListener('error', function (e) {
+    var d = document.createElement('div');
+    d.className = 'err-box';
+    d.textContent = '⚠️ 页面脚本出错：' + e.message;
+    document.body.appendChild(d);
+  });
+})();
+</script>
+</body>
+</html>
